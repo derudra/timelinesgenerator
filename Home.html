@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Project timelines - Moshi Moshi</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- PDF libs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #222;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #107c41 0%, #0e5a2f 100%);
+      color: #fff;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    .header h1 { font-size: 28px; font-weight: 400; letter-spacing: 1px; }
+    .header p { opacity: .95; font-size: 14px; margin-top: 8px; }
+
+    .tabs {
+      display: flex;
+      background: #f8f9fa;
+      border-bottom: 3px solid #e0e0e0;
+    }
+    .tab {
+      padding: 14px 26px;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      color: #555;
+      transition: .2s;
+      position: relative;
+    }
+    .tab:hover { background: rgba(16,124,65,.08); }
+    .tab.active { color: #107c41; background: #fff; }
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: -3px; left: 0; right: 0; height: 3px; background: #107c41;
+    }
+
+    .tab-content { display: none; padding: 26px; animation: fade .2s ease-in; }
+    .tab-content.active { display: block; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+    .control-group { background: #f8f9fa; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+    .control-group h3 {
+      color: #107c41; margin-bottom: 10px; font-size: 18px;
+      border-bottom: 2px solid #107c41; padding-bottom: 8px;
+    }
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 14px; margin-top: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: .4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; background: #fff;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: #107c41; outline: none; box-shadow: 0 0 0 3px rgba(16,124,65,.12);
+    }
+    textarea { resize: vertical; min-height: 60px; }
+
+    .readonly {
+      border: 2px solid #e0e0e0; border-radius: 8px; background: #fff;
+      padding: 10px; min-height: 40px; display: flex; align-items: center;
+      font-size: 14px;
+    }
+
+    .btn {
+      padding: 12px 20px; background: linear-gradient(135deg, #107c41 0%, #0e5a2f 100%);
+      color: #fff; border: 0; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 700;
+      letter-spacing: .4px; box-shadow: 0 3px 8px rgba(0,0,0,.15); transition: .15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.secondary { background: linear-gradient(135deg,#6c757d 0%,#495057 100%); }
+    .btn.blue { background: linear-gradient(135deg,#007bff 0%,#0056b3 100%); }
+    .btn.green { background: linear-gradient(135deg,#28a745 0%,#1e7e34 100%); }
+
+    .holiday-list { max-height: 160px; overflow: auto; background:#fff; border:2px solid #e0e0e0; border-radius: 8px; padding: 8px; }
+    .holiday-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 8px; background:#f1f3f5; border-radius:6px; margin: 6px 0; }
+    .holiday-item button { background:#dc3545; color:#fff; border:0; border-radius: 5px; padding: 4px 8px; cursor:pointer; }
+
+    .stats { display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 14px; margin-top: 12px; }
+    .stat { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:#fff; border-radius: 12px; padding: 16px; text-align:center; }
+    .stat h4 { font-size: 22px; margin-bottom: 6px; font-weight: 700; }
+    .stat p { font-size: 12px; letter-spacing: .4px; text-transform: uppercase; opacity: .9;}
+
+    table.task-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    .task-table th {
+      position: sticky; top: 0; background: #107c41; color: #fff; padding: 10px; text-align: left;
+      font-size: 12px; text-transform: uppercase; letter-spacing: .4px; z-index: 2;
+    }
+    .task-table td { padding: 8px; border-bottom: 1px solid #e0e0e0; }
+    .task-table input, .task-table select { width: 100%; padding: 8px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 13px; }
+    .calculated { background:#f8f9fa; color:#555; }
+    .status { font-weight: 700; text-align: center; }
+    .status.valid { color: #28a745; }
+    .status.invalid { color: #dc3545; }
+    .status.milestone { color: #fd7e14; }
+
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+
+    .gantt-wrapper { overflow: auto; border: 2px solid #e0e0e0; border-radius: 12px; background: #fff; max-height: 640px; }
+    .gantt-table { border-collapse: collapse; font-size: 12px; width: auto; }
+    .gantt-table th { padding: 8px; text-align: center; background: #f8f9fa; border: 1px solid #dee2e6; position: sticky; top: 0; z-index: 4; font-weight: 700; }
+    .gantt-table th.month-header { background: #107c41; color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    .gantt-table th.week-header { background: #28a745; color: #fff; min-width: 46px; font-size: 10px; }
+    .gantt-table td { border: 1px solid #e0e0e0; padding: 4px; min-width: 46px; height: 30px; text-align: center; }
+    .gantt-table td.task-name { text-align: left; background: #f8f9fa; font-weight: 600; position: sticky; left: 0; z-index: 3; min-width: 190px; max-width: 325px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gantt-table td.filled-100 { background: #107c41; }
+    .gantt-table td.filled-75 { background: #28a745; }
+    .gantt-table td.filled-50 { background: #5cb85c; }
+    .gantt-table td.filled-25 { background: #90EE90; }
+    .gantt-table td.milestone { background: #fd7e14; color: #fff; font-weight: 900; }
+    .gantt-table th.today, .gantt-table td.today { box-shadow: inset 0 0 0 2px #dc3545; }
+
+    .info { background: #e7f3ed; border-left: 4px solid #107c41; padding: 12px; border-radius: 8px; margin: 14px 0; }
+    .filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .muted { color:#666; font-size: 12px; }
+
+    /* PDF export container styling */
+    .pdf-container {
+      background: #fff;
+      color: #000;
+      padding: 16px;
+      width: 1800px; /* large canvas that scales into A4 landscape */
+    }
+    .pdf-title { font-size: 22px; margin-bottom: 8px; }
+    .pdf-meta { font-size: 12px; margin-bottom: 10px; line-height: 1.5; }
+    .pdf-section-title { font-size: 14px; margin: 12px 0 6px; color: #107c41; }
+    .pdf-tasks-table { border-collapse: collapse; width: 100%; font-size: 11px; }
+    .pdf-tasks-table th, .pdf-tasks-table td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+    .pdf-gantt-wrap { border: 1px solid #ddd; overflow: visible; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 id="pageTitle">Project timelines - Moshi Moshi</h1>
+      <p>Please note these timelines are indicative and subject to change according to delays in feedback and approvals</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,'controls')">Controls</button>
+      <button class="tab" onclick="switchTab(this,'tasks')">Tasks</button>
+      <button class="tab" onclick="switchTab(this,'timeline')">Timeline (Gantt)</button>
+      <button class="tab" onclick="switchTab(this,'export')">Export</button>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls" class="tab-content active">
+      <div class="control-group">
+        <h3>Project Details</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Client name</label>
+            <input id="clientName" type="text" placeholder="Type client name">
+          </div>
+          <div class="form-group">
+            <label>Project name</label>
+            <input id="projectName" type="text" placeholder="Type project name">
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Notes</label>
+            <textarea id="projectNotes" placeholder="Type any notes"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>Project Settings</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Project start date</label>
+            <input type="date" id="projectStart" value="2025-01-01">
+          </div>
+          <div class="form-group">
+            <label>Project end date</label>
+            <input type="date" id="projectEnd" value="2025-12-31">
+          </div>
+          <div class="form-group">
+            <label>Weekend pattern</label>
+            <select id="weekendPattern">
+              <option value="1" selected>Saturday - Sunday</option>
+              <option value="2">Sunday - Monday</option>
+              <option value="3">Monday - Tuesday</option>
+              <option value="4">Tuesday - Wednesday</option>
+              <option value="5">Wednesday - Thursday</option>
+              <option value="6">Thursday - Friday</option>
+              <option value="7">Friday - Saturday</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>Holiday management</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Add holiday</label>
+            <input type="date" id="holidayInput">
+          </div>
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <button class="btn green" onclick="addHoliday()">Add holiday</button>
+          </div>
+        </div>
+        <div class="holiday-list" id="holidayList"></div>
+        <p class="muted" style="margin-top:8px;">Default examples include 7 Sep, 2 Oct, 11 Oct, 31 Oct, 1 Nov for the chosen year.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><h4 id="totalDays">0</h4><p>Total days</p></div>
+        <div class="stat"><h4 id="workingDays">0</h4><p>Working days</p></div>
+        <div class="stat"><h4 id="totalWeeks">0</h4><p>Total weeks</p></div>
+        <div class="stat"><h4 id="holidayCount">0</h4><p>Holidays</p></div>
+      </div>
+    </div>
+
+    <!-- Tasks -->
+    <div id="tasks" class="tab-content">
+      <div class="button-row">
+        <button class="btn green" onclick="addTask()">Add task</button>
+        <button class="btn secondary" onclick="clearTasks()">Clear all</button>
+        <button class="btn" onclick="loadSampleTasks()">Load sample tasks</button>
+      </div>
+
+      <table class="task-table">
+        <thead>
+          <tr>
+            <th>Task name</th>
+            <th>Owner</th>
+            <th>Category or phase</th>
+            <th>Start date (input)</th>
+            <th>End date (input)</th>
+            <th>Planned duration (workdays)</th>
+            <th>Start (calc)</th>
+            <th>End (calc)</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="taskTableBody"></tbody>
+      </table>
+
+      <div class="info">
+        <strong>Rules</strong>
+        <ul style="margin-left:18px; line-height:1.5; margin-top:6px;">
+          <li>End date plus duration calculates start date, start date plus duration calculates end date.</li>
+          <li>If you enter both start and end, duration is recomputed as working days.</li>
+          <li>If you give a single date with no duration, the task is treated as a milestone.</li>
+          <li>Weekends and holidays are excluded everywhere.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div id="timeline" class="tab-content">
+      <div class="control-group">
+        <h3>Project details</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Client</label>
+            <div class="readonly" id="tlClient"></div>
+          </div>
+          <div class="form-group">
+            <label>Project</label>
+            <div class="readonly" id="tlProject"></div>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Notes</label>
+            <div class="readonly" id="tlNotes"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-row">
+        <div class="filters">
+          <div class="form-group">
+            <label>Filter by owner</label>
+            <select id="filterOwner" onchange="generateGantt()"><option value="">All</option></select>
+          </div>
+          <div class="form-group">
+            <label>Filter by category</label>
+            <select id="filterCategory" onchange="generateGantt()"><option value="">All</option></select>
+          </div>
+          <button class="btn" onclick="generateGantt()">Refresh timeline</button>
+          <button class="btn secondary" onclick="toggleToday()">Toggle today highlight</button>
+        </div>
+      </div>
+
+      <p id="projectLine" class="muted" style="margin:4px 0 10px;"></p>
+
+      <div class="gantt-wrapper">
+        <table class="gantt-table" id="ganttTable"></table>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div id="export" class="tab-content">
+      <div class="control-group">
+        <h3>Export options</h3>
+        <div class="info">
+          <p>Create an Excel workbook or a PDF snapshot of the current timeline. PDF includes title, project details, date window, the Gantt grid, and a task details table.</p>
+        </div>
+        <div class="button-row">
+          <button class="btn" onclick="exportToPDF()">Export to PDF</button>
+          <button class="btn blue" onclick="exportToExcel()">Export to Excel (.xlsx)</button>
+          <button class="btn secondary" onclick="exportToCSV()">Export tasks to CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Holidays default list for the project year
+    let holidays = []; // populated on load for the selected year
+    let tasks = [];
+    let highlightToday = true;
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+      seedDefaultHolidays();
+      updateHolidayList();
+      updateStats();
+      loadSampleTasks();
+      renderTaskTable();
+      refreshFilters();
+      applyTitleFromControls();
+      updateTimelineDetails();
+      generateGantt();
+      // Bind controls
+      ['clientName','projectName','projectNotes','projectStart','projectEnd','weekendPattern']
+        .forEach(id => document.getElementById(id).addEventListener('change', onSettingsChange));
+      ['clientName','projectName','projectNotes']
+        .forEach(id => document.getElementById(id).addEventListener('input', () => { applyTitleFromControls(); updateTimelineDetails(); }));
+    });
+
+    function onSettingsChange() {
+      seedDefaultHolidays(false);
+      updateStats();
+      recalculateTasks();
+      applyTitleFromControls();
+      updateTimelineDetails();
+      generateGantt();
+    }
+
+    // Tab switch
+    function switchTab(el, id) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (id === 'timeline') { applyTitleFromControls(); updateTimelineDetails(); generateGantt(); }
+    }
+
+    // Title binding
+    function applyTitleFromControls() {
+      const client = (document.getElementById('clientName').value || '').trim();
+      const title = client ? `Project timelines - ${client} <> Moshi Moshi` : 'Project timelines - Moshi Moshi';
+      document.title = title;
+      document.getElementById('pageTitle').textContent = title;
+      // small project line
+      const p = (document.getElementById('projectName').value || '').trim();
+      const n = (document.getElementById('projectNotes').value || '').trim();
+      const s = document.getElementById('projectStart').value;
+      const e = document.getElementById('projectEnd').value;
+      const pieces = [];
+      if (p) pieces.push(`Project: ${p}`);
+      if (s && e) pieces.push(`Window: ${new Date(s+'T00:00:00').toLocaleDateString()} - ${new Date(e+'T00:00:00').toLocaleDateString()}`);
+      if (n) pieces.push(`Notes: ${n}`);
+      document.getElementById('projectLine').textContent = pieces.join('  |  ');
+    }
+
+    // Timeline details panel population
+    function updateTimelineDetails() {
+      const set = (id, val) => document.getElementById(id).textContent = val || '';
+      set('tlClient', document.getElementById('clientName').value);
+      set('tlProject', document.getElementById('projectName').value);
+      set('tlNotes', document.getElementById('projectNotes').value);
+    }
+
+    // Holidays
+    function seedDefaultHolidays(reset=true) {
+      const start = new Date(document.getElementById('projectStart').value + 'T00:00:00');
+      const y = start.getFullYear() || new Date().getFullYear();
+      const def = [`${y}-09-07`, `${y}-10-02`, `${y}-10-11`, `${y}-10-31`, `${y}-11-01`];
+      if (reset && holidays.length === 0) holidays = def.slice();
+      holidays = holidays.filter(d => {
+        const x = new Date(d+'T00:00:00'); return !Number.isNaN(+x);
+      });
+      updateHolidayList();
+      updateStats();
+    }
+
+    function addHoliday() {
+      const input = document.getElementById('holidayInput');
+      if (!input.value) return;
+      if (!holidays.includes(input.value)) {
+        holidays.push(input.value);
+        holidays.sort();
+        updateHolidayList();
+        updateStats();
+        recalculateTasks();
+      }
+      input.value = '';
+    }
+    function removeHoliday(i) {
+      holidays.splice(i,1);
+      updateHolidayList();
+      updateStats();
+      recalculateTasks();
+    }
+    function updateHolidayList() {
+      const list = document.getElementById('holidayList');
+      list.innerHTML = holidays.map((d,i)=>(
+        `<div class="holiday-item"><span>${new Date(d+'T00:00:00').toLocaleDateString()}</span><button onclick="removeHoliday(${i})">Remove</button></div>`
+      )).join('');
+      document.getElementById('holidayCount').textContent = holidays.length;
+    }
+
+    // Workday helpers
+    function weekendCode() { return parseInt(document.getElementById('weekendPattern').value,10); }
+
+    function isWorkingDay(date) {
+      const dow = date.getDay(); // 0 Sun..6 Sat
+      const ds = date.toISOString().split('T')[0];
+      if (holidays.includes(ds)) return false;
+      const code = weekendCode();
+      switch(code) {
+        case 1: return dow !== 0 && dow !== 6;
+        case 2: return dow !== 0 && dow !== 1;
+        case 3: return dow !== 1 && dow !== 2;
+        case 4: return dow !== 2 && dow !== 3;
+        case 5: return dow !== 3 && dow !== 4;
+        case 6: return dow !== 4 && dow !== 5;
+        case 7: return dow !== 5 && dow !== 6;
+        default: return dow !== 0 && dow !== 6;
+      }
+    }
+    function addWorkingDays(startDate, days) {
+      const cur = new Date(startDate);
+      let c = 0;
+      while (c < days) { cur.setDate(cur.getDate() + 1); if (isWorkingDay(cur)) c++; }
+      return cur;
+    }
+    function subtractWorkingDays(endDate, days) {
+      const cur = new Date(endDate);
+      let c = 0;
+      while (c < days) { cur.setDate(cur.getDate() - 1); if (isWorkingDay(cur)) c++; }
+      return cur;
+    }
+    function countWorkingDays(startDate, endDate) {
+      const s = new Date(startDate); const e = new Date(endDate);
+      let c = 0, cur = new Date(s);
+      while (cur <= e) { if (isWorkingDay(cur)) c++; cur.setDate(cur.getDate()+1); }
+      return c;
+    }
+
+    // Tasks
+    function addTask() {
+      tasks.push({ id: Date.now(), name:'', owner:'', category:'', startInput:'', endInput:'', duration:'', startCalc:'', endCalc:'', status:'' });
+      renderTaskTable();
+    }
+    function removeTask(id) { tasks = tasks.filter(t => t.id !== id); renderTaskTable(); refreshFilters(); generateGantt(); }
+    function clearTasks() { tasks = []; renderTaskTable(); refreshFilters(); generateGantt(); }
+
+    // Update only on blur or change, not on each keystroke
+    function updateTask(id, field, value) {
+      const t = tasks.find(x => x.id === id); if (!t) return;
+      t[field] = value;
+      calculateTaskDates(t);
+      renderTaskTable();
+      refreshFilters();
+      generateGantt();
+    }
+
+    function calculateTaskDates(task) {
+      task.startCalc = ''; task.endCalc = '';
+      const s = task.startInput ? new Date(task.startInput+'T00:00:00') : null;
+      const e = task.endInput ? new Date(task.endInput+'T00:00:00') : null;
+      const d = parseInt(task.duration,10) || 0;
+
+      if (!s && e && d > 0) task.startCalc = subtractWorkingDays(e, d - 1).toISOString().split('T')[0];
+      else if (s && !e && d > 0) task.endCalc = addWorkingDays(s, d - 1).toISOString().split('T')[0];
+
+      const fs = task.startInput || task.startCalc;
+      const fe = task.endInput || task.endCalc;
+
+      if (fs && fe) {
+        const sd = new Date(fs+'T00:00:00'); const ed = new Date(fe+'T00:00:00');
+        task.status = sd > ed ? 'invalid' : (sd.getTime() === ed.getTime() ? 'milestone' : 'valid');
+        if (!task.duration && sd <= ed) task.duration = String(countWorkingDays(sd, ed));
+      } else if (fs || fe) task.status = 'milestone';
+      else task.status = '';
+    }
+    function recalculateTasks() { tasks.forEach(calculateTaskDates); renderTaskTable(); refreshFilters(); generateGantt(); }
+
+    function renderTaskTable() {
+      const tbody = document.getElementById('taskTableBody');
+      tbody.innerHTML = tasks.map(t => {
+        const cls = t.status === 'valid' ? 'valid' : t.status === 'invalid' ? 'invalid' : t.status === 'milestone' ? 'milestone' : '';
+        const txt = t.status === 'valid' ? '✓ Valid' : t.status === 'invalid' ? '⚠ Invalid' : t.status === 'milestone' ? '◆ Milestone' : '';
+        return `<tr>
+          <td><input value="${t.name||''}" onchange="updateTask(${t.id},'name',this.value)" onblur="updateTask(${t.id},'name',this.value)"></td>
+          <td><input value="${t.owner||''}" onchange="updateTask(${t.id},'owner',this.value)" onblur="updateTask(${t.id},'owner',this.value)"></td>
+          <td><input value="${t.category||''}" onchange="updateTask(${t.id},'category',this.value)" onblur="updateTask(${t.id},'category',this.value)"></td>
+          <td><input type="date" value="${t.startInput||''}" onchange="updateTask(${t.id},'startInput',this.value)" onblur="updateTask(${t.id},'startInput',this.value)"></td>
+          <td><input type="date" value="${t.endInput||''}" onchange="updateTask(${t.id},'endInput',this.value)" onblur="updateTask(${t.id},'endInput',this.value)"></td>
+          <td><input type="number" min="1" value="${t.duration||''}" onchange="updateTask(${t.id},'duration',this.value)" onblur="updateTask(${t.id},'duration',this.value)"></td>
+          <td class="calculated">${t.startCalc?new Date(t.startCalc+'T00:00:00').toLocaleDateString():''}</td>
+          <td class="calculated">${t.endCalc?new Date(t.endCalc+'T00:00:00').toLocaleDateString():''}</td>
+          <td class="status ${cls}">${txt}</td>
+          <td><button class="btn" style="padding:6px 10px; font-size:12px;" onclick="removeTask(${t.id})">Remove</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function loadSampleTasks() {
+      tasks = [
+        {id:1,name:'Project kickoff',owner:'PM',category:'Planning',startInput:'2025-01-06',endInput:'2025-01-06',duration:'',startCalc:'',endCalc:'',status:'milestone'},
+        {id:2,name:'Requirements',owner:'BA',category:'Planning',startInput:'2025-01-07',endInput:'',duration:'10',startCalc:'',endCalc:'',status:'valid'},
+        {id:3,name:'Design',owner:'UX',category:'Design',startInput:'',endInput:'2025-02-14',duration:'15',startCalc:'',endCalc:'',status:'valid'},
+        {id:4,name:'Build sprint 1',owner:'Dev',category:'Development',startInput:'2025-02-17',endInput:'2025-03-14',duration:'',startCalc:'',endCalc:'',status:'valid'},
+        {id:5,name:'System testing',owner:'QA',category:'Testing',startInput:'',endInput:'2025-04-11',duration:'20',startCalc:'',endCalc:'',status:'valid'}
+      ];
+      recalculateTasks();
+    }
+
+    // Filters
+    function refreshFilters() {
+      const owners = [...new Set(tasks.map(t => t.owner).filter(Boolean))];
+      const cats = [...new Set(tasks.map(t => t.category).filter(Boolean))];
+      const selOwner = document.getElementById('filterOwner');
+      const selCat = document.getElementById('filterCategory');
+      const ownerVal = selOwner.value, catVal = selCat.value;
+      selOwner.innerHTML = ['<option value="">All</option>', ...owners.map(o=>`<option${o===ownerVal?' selected':''}>${o}</option>`)].join('');
+      selCat.innerHTML = ['<option value="">All</option>', ...cats.map(c=>`<option${c===catVal?' selected':''}>${c}</option>`)].join('');
+    }
+
+    // Gantt
+    function mondayAligned(date) {
+      const d = new Date(date);
+      const dow = d.getDay(); // 0 Sun..6 Sat
+      const back = dow === 0 ? 6 : dow - 1;
+      d.setDate(d.getDate() - back);
+      return d;
+    }
+    function buildWeeks(startDate, endDate) {
+      const weeks = [];
+      let cur = mondayAligned(startDate);
+      while (cur <= endDate) { weeks.push(new Date(cur)); cur.setDate(cur.getDate() + 7); }
+      return weeks;
+    }
+    function weekWorkingDayRangeLabel(weekStart) {
+      const we = new Date(weekStart); we.setDate(we.getDate()+6);
+      let first = null, last = null;
+      for (let d = new Date(weekStart); d <= we; d.setDate(d.getDate()+1)) {
+        if (isWorkingDay(d)) { if (!first) first = d.getDate(); last = d.getDate(); }
+      }
+      return first ? `${first}-${last}` : '';
+    }
+    function dominantMonth(weekStart) {
+      const we = new Date(weekStart); we.setDate(we.getDate()+6);
+      const counts = {};
+      for (let d = new Date(weekStart); d <= we; d.setDate(d.getDate()+1)) {
+        if (!isWorkingDay(d)) continue;
+        const key = `${d.getFullYear()}-${d.getMonth()}`;
+        counts[key] = (counts[key]||0) + 1;
+      }
+      let bestKey = `${weekStart.getFullYear()}-${weekStart.getMonth()}`, best = -1;
+      for (const k in counts) if (counts[k] > best) { best = counts[k]; bestKey = k; }
+      const [yy,mm] = bestKey.split('-').map(Number);
+      const tmp = new Date(yy, mm, 1);
+      return tmp.toLocaleString('default', { month: 'short', year: 'numeric' });
+    }
+    function weekOverlapRatio(weekStart, taskStart, taskEnd) {
+      const we = new Date(weekStart); we.setDate(we.getDate()+6);
+      let wk = 0, ov = 0;
+      for (let d = new Date(weekStart); d <= we; d.setDate(d.getDate()+1)) {
+        const working = isWorkingDay(d);
+        if (working) wk++;
+        if (working && d >= taskStart && d <= taskEnd) ov++;
+      }
+      return wk ? ov / wk : 0;
+    }
+    function toggleToday() { highlightToday = !highlightToday; generateGantt(); }
+
+    function generateGantt() {
+      const startDate = new Date(document.getElementById('projectStart').value + 'T00:00:00');
+      const endDate = new Date(document.getElementById('projectEnd').value + 'T00:00:00');
+      const weeks = buildWeeks(startDate, endDate);
+
+      // Build month headers grouping by dominant month of each week
+      const monthHeaders = [];
+      let prev = null, span = 0;
+      weeks.forEach(w => {
+        const label = dominantMonth(w);
+        if (label !== prev) {
+          if (prev) monthHeaders.push({ label: prev, span });
+          prev = label; span = 1;
+        } else span++;
+      });
+      if (prev) monthHeaders.push({ label: prev, span });
+
+      const weekLabels = weeks.map(weekWorkingDayRangeLabel);
+
+      // Build owner and category filters
+      const ownerFilter = document.getElementById('filterOwner').value;
+      const catFilter = document.getElementById('filterCategory').value;
+
+      const gantt = document.getElementById('ganttTable');
+      let html = '<thead>';
+
+      // Month header
+      html += '<tr><th class="month-header">Months</th>';
+      monthHeaders.forEach(m => html += `<th class="month-header" colspan="${m.span}">${m.label}</th>`);
+      html += '</tr>';
+
+      // Week header
+      html += '<tr><th class="week-header">Weeks</th>';
+      weeks.forEach((w,i) => {
+        const thToday = highlightToday && isCurrentWeek(w) ? ' today' : '';
+        html += `<th class="week-header${thToday}">${weekLabels[i]}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      // Task rows
+      const visible = tasks.filter(t => t.name && (!ownerFilter || t.owner === ownerFilter) && (!catFilter || t.category === catFilter));
+      visible.forEach(t => {
+        const finalStart = t.startInput || t.startCalc;
+        const finalEnd = t.endInput || t.endCalc;
+        html += `<tr><td class="task-name" title="${t.name}">${t.name}</td>`;
+        weeks.forEach(w => {
+          const we = new Date(w); we.setDate(we.getDate()+6);
+          let cellClass = '', cellText = '';
+          if (finalStart && finalEnd) {
+            const ts = new Date(finalStart+'T00:00:00');
+            const te = new Date(finalEnd+'T00:00:00');
+            if (t.status === 'milestone') {
+              if (ts >= w && ts <= we) { cellClass = 'milestone'; cellText = '◆'; }
+            } else {
+              const r = weekOverlapRatio(w, ts, te);
+              if (r > 0) {
+                cellClass = r >= .75 ? 'filled-100' : r >= .5 ? 'filled-75' : r >= .25 ? 'filled-50' : 'filled-25';
+              }
+            }
+          }
+          const tdToday = highlightToday && isCurrentWeek(w) ? ' today' : '';
+          html += `<td class="${cellClass}${tdToday}">${cellText}</td>`;
+        });
+        html += '</tr>';
+      });
+
+      html += '</tbody>';
+      gantt.innerHTML = html;
+    }
+    function isCurrentWeek(weekStart) {
+      const today = new Date(); const we = new Date(weekStart); we.setDate(we.getDate()+6);
+      const ws = new Date(weekStart);
+      const td = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      return td >= ws && td <= we;
+    }
+
+    // Stats
+    function updateStats() {
+      const s = new Date(document.getElementById('projectStart').value + 'T00:00:00');
+      const e = new Date(document.getElementById('projectEnd').value + 'T00:00:00');
+      const total = Math.floor((e - s) / 86400000) + 1;
+      const working = countWorkingDays(s, e);
+      const weeks = Math.ceil(total / 7);
+      document.getElementById('totalDays').textContent = total;
+      document.getElementById('workingDays').textContent = working;
+      document.getElementById('totalWeeks').textContent = weeks;
+    }
+
+    // Export CSV
+    function exportToCSV() {
+      let csv = 'Task_Name,Owner,Category,Start_Date,End_Date,Duration_WD,Status\n';
+      tasks.forEach(t => {
+        const fs = t.startInput || t.startCalc || '';
+        const fe = t.endInput || t.endCalc || '';
+        csv += `"${t.name||''}","${t.owner||''}","${t.category||''}","${fs}","${fe}","${t.duration||''}","${t.status||''}"\n`;
+      });
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'tasks.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Export Excel
+    function exportToExcel() {
+      const wb = XLSX.utils.book_new();
+
+      // Controls sheet
+      const weekendText = document.getElementById('weekendPattern').options[document.getElementById('weekendPattern').selectedIndex].text;
+      const controlsAOA = [
+        ['Project details'],
+        ['Client_Name', document.getElementById('clientName').value || ''],
+        ['Project_Name', document.getElementById('projectName').value || ''],
+        ['Notes', document.getElementById('projectNotes').value || ''],
+        [],
+        ['Project settings'],
+        ['Project_Start_Date', document.getElementById('projectStart').value],
+        ['Project_End_Date', document.getElementById('projectEnd').value],
+        ['WeekendCode', parseInt(document.getElementById('weekendPattern').value,10)],
+        ['Weekend_Pattern_Text', weekendText],
+        [],
+        ['Holidays'],
+        ...holidays.map(h => [h])
+      ];
+      const wsControls = XLSX.utils.aoa_to_sheet(controlsAOA);
+      XLSX.utils.book_append_sheet(wb, wsControls, 'Controls');
+
+      // Named ranges
+      wb.Workbook = wb.Workbook || {};
+      wb.Workbook.Names = [
+        { Name: 'Project_Start_Date', Ref: "'Controls'!$B$7" },
+        { Name: 'Project_End_Date', Ref: "'Controls'!$B$8" },
+        { Name: 'WeekendCode', Ref: "'Controls'!$B$9" },
+        { Name: 'Holidays', Ref: "'Controls'!$A$13:$A$1012" }
+      ];
+
+      // Tasks sheet with formulas
+      const header = ['Task_Name','Owner','Category','Start_Date_In','End_Date_In','Planned_Duration_WD','Start_Date_Calc','End_Date_Calc','Final_Start','Final_End','Duration_WD','Status'];
+      const wsTasks = XLSX.utils.aoa_to_sheet([header]);
+      const baseRow = 2;
+      tasks.forEach((t, idx) => {
+        const r = baseRow + idx;
+        const rowValues = [
+          t.name||'', t.owner||'', t.category||'',
+          t.startInput||'', t.endInput||'', t.duration||'', '', '', '', '', '', ''
+        ];
+        XLSX.utils.sheet_add_aoa(wsTasks, [rowValues], { origin: `A${r}` });
+
+        wsTasks[`G${r}`] = { t:'n', f:`IF(AND(D${r}="",E${r}<>"",F${r}<>""),WORKDAY.INTL(E${r},-(F${r}-1),WeekendCode,Holidays),"")` };
+        wsTasks[`H${r}`] = { t:'n', f:`IF(AND(D${r}<>"",E${r}="",F${r}<>""),WORKDAY.INTL(D${r},F${r}-1,WeekendCode,Holidays),"")` };
+        wsTasks[`I${r}`] = { t:'n', f:`IF(D${r}<>"",D${r},G${r})` };
+        wsTasks[`J${r}`] = { t:'n', f:`IF(E${r}<>"",E${r},H${r})` };
+        wsTasks[`K${r}`] = { t:'n', f:`IF(AND(I${r}<>"",J${r}<>""),NETWORKDAYS.INTL(I${r},J${r},WeekendCode,Holidays),"")` };
+        wsTasks[`L${r}`] = { t:'s', f:`IF(OR(I${r}="",J${r}=""),IF(OR(D${r}<>"",E${r}<>""),"Milestone",""),IF(I${r}>J${r},"Invalid",IF(I${r}=J${r},"Milestone","Valid")))` };
+      });
+      XLSX.utils.book_append_sheet(wb, wsTasks, 'Tasks');
+
+      // Calendar sheet
+      const wsCal = XLSX.utils.aoa_to_sheet([['Date','Is_Working_Day','Week_Start','Month']]);
+      const start = new Date(document.getElementById('projectStart').value + 'T00:00:00');
+      const end = new Date(document.getElementById('projectEnd').value + 'T00:00:00');
+      const cal = [];
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
+        const wstart = mondayAligned(d);
+        cal.push([
+          d.toISOString().split('T')[0],
+          isWorkingDay(d) ? 'TRUE' : 'FALSE',
+          wstart.toISOString().split('T')[0],
+          d.toLocaleString('default',{month:'short',year:'numeric'})
+        ]);
+      }
+      XLSX.utils.sheet_add_aoa(wsCal, cal, { origin: 'A2' });
+      XLSX.utils.book_append_sheet(wb, wsCal, 'Calendar');
+
+      // Timeline sheet
+      const tbl = document.getElementById('ganttTable');
+      const aoa = [];
+      tbl.querySelectorAll('tr').forEach((tr) => {
+        const row = [];
+        tr.querySelectorAll('th,td').forEach(td => row.push(td.textContent || ''));
+        aoa.push(row);
+      });
+      const wsTime = XLSX.utils.aoa_to_sheet(aoa);
+      XLSX.utils.book_append_sheet(wb, wsTime, 'Timeline');
+
+      const fname = (document.getElementById('clientName').value || 'timeline') + ' - gantt.xlsx';
+      XLSX.writeFile(wb, fname);
+    }
+
+    // Export PDF
+    async function exportToPDF() {
+      // Ensure latest render
+      applyTitleFromControls();
+      updateTimelineDetails();
+      generateGantt();
+
+      // Build an offscreen export container
+      const pdfContainer = document.createElement('div');
+      pdfContainer.className = 'pdf-container';
+      pdfContainer.id = 'pdfContainer';
+
+      // Title
+      const h = document.createElement('div');
+      h.className = 'pdf-title';
+      h.textContent = document.getElementById('pageTitle').textContent;
+      pdfContainer.appendChild(h);
+
+      // Meta
+      const s = document.getElementById('projectStart').value;
+      const e = document.getElementById('projectEnd').value;
+      const client = document.getElementById('clientName').value || '';
+      const proj = document.getElementById('projectName').value || '';
+      const notes = document.getElementById('projectNotes').value || '';
+      const meta = document.createElement('div');
+      meta.className = 'pdf-meta';
+      const sText = s ? new Date(s+'T00:00:00').toLocaleDateString() : '';
+      const eText = e ? new Date(e+'T00:00:00').toLocaleDateString() : '';
+      meta.innerHTML = `
+        <div><strong>Client:</strong> ${client}</div>
+        <div><strong>Project:</strong> ${proj}</div>
+        <div><strong>Window:</strong> ${sText} to ${eText}</div>
+        <div><strong>Notes:</strong> ${notes}</div>
+      `;
+      pdfContainer.appendChild(meta);
+
+      // Gantt
+      const ganttTitle = document.createElement('div');
+      ganttTitle.className = 'pdf-section-title';
+      ganttTitle.textContent = 'Timeline';
+      pdfContainer.appendChild(ganttTitle);
+
+      const ganttWrap = document.createElement('div');
+      ganttWrap.className = 'pdf-gantt-wrap';
+      // clone the current gantt table
+      const gClone = document.getElementById('ganttTable').cloneNode(true);
+      // remove sticky for clean render
+      gClone.querySelectorAll('th, td').forEach(el => { el.style.position = 'static'; el.classList.remove('today'); });
+      ganttWrap.appendChild(gClone);
+      pdfContainer.appendChild(ganttWrap);
+
+      // Task details
+      const detailsTitle = document.createElement('div');
+      detailsTitle.className = 'pdf-section-title';
+      detailsTitle.textContent = 'Task details';
+      pdfContainer.appendChild(detailsTitle);
+
+      const detailTable = document.createElement('table');
+      detailTable.className = 'pdf-tasks-table';
+      detailTable.innerHTML = `
+        <thead>
+          <tr>
+            <th>Task</th><th>Owner</th><th>Category</th>
+            <th>Final start</th><th>Final end</th><th>Duration wd</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      const tb = detailTable.querySelector('tbody');
+      const ownerFilter = document.getElementById('filterOwner').value;
+      const catFilter = document.getElementById('filterCategory').value;
+      const visible = tasks.filter(t => t.name && (!ownerFilter || t.owner === ownerFilter) && (!catFilter || t.category === catFilter));
+      visible.forEach(t => {
+        const fs = t.startInput || t.startCalc || '';
+        const fe = t.endInput || t.endCalc || '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${t.name||''}</td>
+          <td>${t.owner||''}</td>
+          <td>${t.category||''}</td>
+          <td>${fs ? new Date(fs+'T00:00:00').toLocaleDateString() : ''}</td>
+          <td>${fe ? new Date(fe+'T00:00:00').toLocaleDateString() : ''}</td>
+          <td>${t.duration||''}</td>
+          <td>${t.status||''}</td>
+        `;
+        tb.appendChild(tr);
+      });
+      pdfContainer.appendChild(detailTable);
+
+      // Attach offscreen, render, then remove
+      pdfContainer.style.position = 'fixed';
+      pdfContainer.style.left = '-10000px';
+      pdfContainer.style.top = '0';
+      document.body.appendChild(pdfContainer);
+
+      // Render with html2canvas
+      const scale = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+      const canvas = await html2canvas(pdfContainer, { backgroundColor: '#ffffff', scale });
+
+      // Remove container
+      document.body.removeChild(pdfContainer);
+
+      // Create PDF and paginate
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 10;
+      const imgWidth = pageWidth - margin * 2;
+
+      const pxPerMm = canvas.width / imgWidth; // canvas px per mm of drawn width
+      const pageHeightPx = (pageHeight - margin * 2) * pxPerMm;
+
+      let yPx = 0;
+      let page = 0;
+
+      while (yPx < canvas.height) {
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = Math.min(pageHeightPx, canvas.height - yPx);
+        const ctx = pageCanvas.getContext('2d');
+        ctx.drawImage(canvas, 0, yPx, canvas.width, pageCanvas.height, 0, 0, canvas.width, pageCanvas.height);
+        const imgData = pageCanvas.toDataURL('image/png');
+        if (page > 0) pdf.addPage();
+        const imgHeightMm = pageCanvas.height / pxPerMm;
+        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeightMm);
+        yPx += pageCanvas.height;
+        page++;
+      }
+
+      const safeClient = (client || 'timeline').replace(/[\\/:*?"<>|]/g,' ').trim();
+      pdf.save(`${safeClient} - timeline.pdf`);
+    }
+  </script>
+</body>
+</html>
